@@ -47,12 +47,14 @@ device 1 at its second-listed format.
 | `Escape` | Quit (outside fullscreen, where it's reserved for exiting fullscreen) |
 | `Cmd+Q` | Quit |
 
-<details>
-<summary>Version history</summary>
+## Version history
 
 Each iteration is preserved as its own commit (`cap v0` … `cap v08`) rather
 than squashed, so `git log -- cap/` shows how the tool grew.
 [GitHub releases](../../releases) exist for v07 and v08.
+
+<details>
+<summary>Show all versions</summary>
 
 - **v0** — initial preview window for external devices
 - **v02** — `--full`/`--help` flags, device-name substring filter, stderr error logging
