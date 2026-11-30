@@ -1,4 +1,4 @@
-// swiftc -O cap_v06.swift -o cap_v06
+// swiftc -O cap_v07.swift -o cap_v07
 import Cocoa
 import AVFoundation
 import Foundation
@@ -9,6 +9,12 @@ func logError(_ message: String) {
 
 func logWarning(_ message: String) {
     FileHandle.standardError.write(("warning: " + message + "\n").data(using: .utf8)!)
+}
+
+func dumpTimestamp() -> String {
+    let f = DateFormatter()
+    f.dateFormat = "yyyyMMdd-HHmmss"
+    return f.string(from: Date())
 }
 
 // A device's formats, sorted by (resolution area desc, max fps desc). Both
@@ -48,7 +54,25 @@ func printQuery(_ devs: [AVCaptureDevice]) {
             print("    [\(i + 1).\(j + 1)] \(Int(dims.width))x\(Int(dims.height)) @ \(String(format: "%.1f", maxFPS)) fps\(marker)")
         }
     }
-    print("\nStartup: cap_v06 <device>:<format>  e.g. cap_v06 1:2   (or a device-name substring)")
+    print("\nStartup: cap_v07 <device>:<format>  e.g. cap_v07 1:2   (or a device-name substring)")
+}
+
+// Per-recording delegate for AVCaptureMovieFileOutput. Specified explicitly on
+// each recording request via startRecording(to:recordingDelegate:).
+final class MovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegate {
+    var onFinished: ((URL) -> Void)?
+    var onError: ((Error) -> Void)?
+
+    func fileOutput(_ output: AVCaptureFileOutput,
+                    didFinishRecordingTo outputFileURL: URL,
+                    from connections: [AVCaptureConnection],
+                    error: Error?) {
+        if let error = error {
+            onError?(error)
+        } else {
+            onFinished?(outputFileURL)
+        }
+    }
 }
 
 final class Win: NSWindow {
@@ -59,11 +83,15 @@ final class Win: NSWindow {
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 
+// Holds the local key monitor so it stays installed for the app's lifetime.
+// (The dump handler depends on the monitor staying active.)
+var keyMonitor: Any?
+
 let args = CommandLine.arguments.dropFirst()
 let fullRes = args.contains("--full")
 if args.contains("--help") || args.contains("-h") {
     print("""
-    Usage: cap_v06 [--full] [--query] [device:format | device name substring]
+    Usage: cap_v07 [--full] [--query] [device:format | device name substring]
 
       --full                     Show the preview window at the capture device's
                                  full resolution (default: half of it)
@@ -75,6 +103,7 @@ if args.contains("--help") || args.contains("-h") {
 
     Keys:
       h                Toggle the hotkey/usage overlay
+      s                Toggle dumping the stream to disk (MP4)
       Escape / Cmd+Q   Quit
       f                Toggle fullscreen
       t                Toggle always-on-top
@@ -188,6 +217,25 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         }
         session.addInput(input)
 
+        // Hardware-encoded MP4 dump: capture the same full-resolution stream
+        // to disk. The per-recording delegate is retained by the key monitor's
+        // capture list.
+        let movieDelegate = MovieDelegate()
+        let movieOutput = AVCaptureMovieFileOutput()
+        let dumpAvailable = session.canAddOutput(movieOutput)
+        if dumpAvailable {
+            session.addOutput(movieOutput)
+        } else {
+            logWarning("dump unavailable: movie output not supported by this session")
+        }
+        var isDumping = false
+        movieDelegate.onFinished = { url in
+            print("Dump saved: \(url.path)")
+        }
+        movieDelegate.onError = { error in
+            logWarning("dump failed: \(error.localizedDescription)")
+        }
+
         let dims = CMVideoFormatDescriptionGetDimensions(dev.activeFormat.formatDescription)
         guard dims.width > 0 && dims.height > 0 else {
             logError("capture device reported invalid dimensions")
@@ -250,17 +298,18 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         overlay.isHidden = true
 
         let overlayLabel = NSTextField(labelWithString: """
-        Cap v06
+        Cap v07
 
         Hotkeys
           h          toggle this overlay
+          s          toggle dumping the stream to disk (MP4)
           f          fullscreen
           t          always-on-top
           Escape     quit (normal mode)
           Cmd+Q      quit
 
         Usage
-          cap_v06 [--full] [--query] [device:format | device substring]
+          cap_v07 [--full] [--query] [device:format | device substring]
           --full     full-res window (default: half)
           --query    list devices + formats, then exit
           [device:format]  e.g. 1:2  (from --query)
@@ -293,8 +342,14 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
                                      overlayTrailing, overlayBottom])
 
         // Stop the capture session explicitly before quitting so the device is
-        // released promptly instead of relying on process teardown.
+        // released promptly instead of relying on process teardown. If a dump
+        // is in progress, stop it too so the file is finalized as the session
+        // stops.
         func quit() {
+            if isDumping {
+                movieOutput.stopRecording()
+                isDumping = false
+            }
             if session.isRunning {
                 session.stopRunning()
             }
@@ -302,7 +357,7 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         }
 
         var onTop = true
-        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
             let cmd = e.modifierFlags.contains(.command)
             // In fullscreen, Escape must reach the system so it can exit
             // fullscreen — don't consume it.
@@ -316,6 +371,24 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
             }
             if e.charactersIgnoringModifiers == "h" {
                 overlay.isHidden.toggle()
+                return nil
+            }
+            if e.charactersIgnoringModifiers == "s" {
+                guard dumpAvailable else {
+                    logWarning("dump unavailable")
+                    return nil
+                }
+                if !isDumping {
+                    let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                        .appendingPathComponent("capture-\(dumpTimestamp()).mp4")
+                    movieOutput.startRecording(to: url, recordingDelegate: movieDelegate)
+                    isDumping = true
+                    print("Dumping to \(url.path)")
+                } else {
+                    movieOutput.stopRecording()
+                    isDumping = false
+                    print("Dump stopped")
+                }
                 return nil
             }
             if e.charactersIgnoringModifiers == "f" {
