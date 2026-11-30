@@ -6,9 +6,9 @@ Swift file and run it. It opens a floating preview window for any video
 capture device (built-in camera, Continuity Camera, Desk View camera, or a
 USB/external webcam), and can optionally record the live stream to disk.
 
-`capapp` and `capapp 2` in this repo are an earlier, unrelated GUI-app
-branch of the same idea; `cap` is the actively maintained CLI tool and is
-what's described below.
+`capapp` in this repo is a separate GUI-app bundle variant of the same idea
+(menu-driven, kept in sync with `cap`'s features); `cap` is the CLI tool and
+is what's described below.
 
 ## Build
 
