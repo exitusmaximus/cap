@@ -6,9 +6,10 @@ Swift file and run it. It opens a floating preview window for any video
 capture device (built-in camera, Continuity Camera, Desk View camera, or a
 USB/external webcam), and can optionally record the live stream to disk.
 
-`capapp` in this repo is a separate GUI-app bundle variant of the same idea
-(menu-driven, kept in sync with `cap`'s features); `cap` is the CLI tool and
-is what's described below.
+`capapp` in this repo is the non-CLI counterpart: the same idea as a regular
+menu-driven macOS app bundle (`Cap.app`) instead of a command-line tool, kept
+in sync with `cap`'s features. `cap` is the CLI tool and is what's described
+immediately below; `capapp` is documented in its own section further down.
 
 ## Build
 
@@ -60,3 +61,37 @@ than squashed, so `git log -- cap/` shows how the tool grew:
 
 The compiled binary and source for the current version are attached to the
 [latest GitHub release](../../releases/latest).
+
+## capapp (GUI)
+
+`capapp` is a regular signed macOS app bundle — no terminal, no flags. It
+shows the same floating preview window as `cap`, controlled entirely through
+its menu bar.
+
+### Build
+
+```
+cd capapp && sh build.sh
+```
+
+Builds a universal (arm64 + x86_64) `Cap.app`, ad-hoc signed by default
+(set `SIGN="Developer ID Application: NAME (TEAMID)"` to sign for
+distribution instead).
+
+### Menus
+
+| Menu | Item | Effect |
+|---|---|---|
+| Cap | Quit (`Cmd+Q`) | Quit |
+| Device | *(device list)* | Pick which camera to preview (built-in, Continuity Camera, Desk View, or external) |
+| View | Fullscreen (`Cmd+F`) | Toggle fullscreen |
+| View | Always on Top (`Cmd+T`) | Toggle floating above other windows |
+| View | Full Resolution (`Cmd+U`) | Toggle preview window between half and full device resolution |
+| Capture | Record (`Cmd+R`) | Toggle recording the live stream to an MP4 in the app's Documents folder |
+
+The last-selected device is remembered across launches. Unlike `cap`,
+`capapp` is sandboxed, so its recordings are saved inside the app's own
+container rather than an arbitrary working directory.
+
+The built `Cap.app` is attached (zipped) to the
+[latest GitHub release](../../releases/latest) alongside the `cap` CLI tool.
