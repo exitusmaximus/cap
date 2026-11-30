@@ -50,8 +50,8 @@ device 1 at its second-listed format.
 ## Version history
 
 Each iteration is preserved as its own commit (`cap v0` … `cap v08`) rather
-than squashed, so `git log -- cap/` shows how the tool grew.
-[GitHub releases](../../releases) exist for v07 and v08.
+than squashed, so `git log -- cap/` shows how the tool grew. The
+[GitHub releases](../../releases) start at v08, the first public release.
 
 <details>
 <summary>Show all versions</summary>
