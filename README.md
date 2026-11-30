@@ -76,7 +76,8 @@ cd capapp && sh build.sh
 
 Builds a universal (arm64 + x86_64) `Cap.app`, ad-hoc signed by default
 (set `SIGN="Developer ID Application: NAME (TEAMID)"` to sign for
-distribution instead).
+distribution instead), and packages it into `Cap.dmg` — a standard
+drag-`Cap.app`-onto-Applications installer.
 
 ### Menus
 
@@ -93,5 +94,6 @@ The last-selected device is remembered across launches. Unlike `cap`,
 `capapp` is sandboxed, so its recordings are saved inside the app's own
 container rather than an arbitrary working directory.
 
-The built `Cap.app` is attached (zipped) to the
-[latest GitHub release](../../releases/latest) alongside the `cap` CLI tool.
+`Cap.dmg` is attached to the [latest GitHub release](../../releases/latest)
+alongside the `cap` CLI tool — download it, open it, and drag `Cap.app` onto
+the `Applications` shortcut inside.

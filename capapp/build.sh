@@ -18,3 +18,10 @@ lipo -archs "$APP.app/Contents/MacOS/cap"
 cp Info.plist "$APP.app/Contents/"
 codesign -s "$SIGN" --force --timestamp=none --options runtime --entitlements ent.plist "$APP.app"
 codesign --verify --strict --deep -vv "$APP.app"
+
+rm -rf dmg_stage "$APP.dmg"
+mkdir dmg_stage
+cp -R "$APP.app" dmg_stage/
+ln -s /Applications dmg_stage/Applications
+hdiutil create -volname "$APP" -srcfolder dmg_stage -ov -format UDZO "$APP.dmg"
+rm -rf dmg_stage
