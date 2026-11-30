@@ -1,4 +1,3 @@
-cat > .gitignore <<'EOF'
 # Build artifacts
 build/
 *.app/
@@ -6,7 +5,3 @@ build/
 
 # macOS
 .DS_Store
-
-# Compiled executable
-/cap
-EOF
