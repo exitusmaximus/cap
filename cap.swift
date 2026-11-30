@@ -1,10 +1,14 @@
-// swiftc -O cap_v03.swift -o cap_v03
+// swiftc -O cap_v04.swift -o cap_v04
 import Cocoa
 import AVFoundation
 import Foundation
 
 func logError(_ message: String) {
     FileHandle.standardError.write((message + "\n").data(using: .utf8)!)
+}
+
+func logWarning(_ message: String) {
+    FileHandle.standardError.write(("warning: " + message + "\n").data(using: .utf8)!)
 }
 
 final class Win: NSWindow {
@@ -19,7 +23,7 @@ let args = CommandLine.arguments.dropFirst()
 let fullRes = args.contains("--full")
 if args.contains("--help") || args.contains("-h") {
     print("""
-    Usage: cap_v03 [--full] [device name substring]
+    Usage: cap_v04 [--full] [device name substring]
 
       --full                     Show the preview window at the capture device's
                                  full resolution (default: half of it)
@@ -37,8 +41,13 @@ if args.contains("--help") || args.contains("-h") {
 // Positional argument: device-name substring. Flags start with "-".
 let pick = args.first(where: { !$0.hasPrefix("-") })
 
+// Look for all video capture devices (internal built-in and external).
+// Note: the deviceTypes array is mandatory and is what lets us only see the
+// types we expect. On macOS the built-in video camera is wide angle; the
+// dual/telephoto/triple camera types are iOS-only.
 let devs = AVCaptureDevice.DiscoverySession(
-    deviceTypes: [.external], mediaType: .video, position: .unspecified).devices
+    deviceTypes: [.builtInWideAngleCamera, .continuityCamera, .deskViewCamera, .external],
+    mediaType: .video, position: .unspecified).devices
 let dev: AVCaptureDevice?
 if let pick {
     dev = devs.first(where: { $0.localizedName.contains(pick) })
@@ -73,7 +82,19 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
             // leave the device's active format untouched.
             if (try? dev.lockForConfiguration()) != nil {
                 dev.activeFormat = fmt
+
+                // Verify the format change actually took effect. Some devices
+                // silently reject a requested format; if so, warn and keep
+                // the device's existing format rather than proceeding blind.
+                let applied = CMVideoFormatDescriptionGetDimensions(dev.activeFormat.formatDescription)
+                let requested = CMVideoFormatDescriptionGetDimensions(fmt.formatDescription)
+                if applied.width != requested.width || applied.height != requested.height {
+                    logWarning("format change failed; keeping existing format (\(applied.width)x\(applied.height))")
+                }
+
                 dev.unlockForConfiguration()
+            } else {
+                logWarning("could not lock device for configuration; keeping existing format")
             }
         }
 
@@ -95,10 +116,25 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         }
 
         let scale = fullRes ? 1.0 : 0.5
+        let windowWidth = Int(CGFloat(dims.width) * scale)
+        let windowHeight = Int(CGFloat(dims.height) * scale)
+
+        // Center the window on the main screen. AppKit screen coordinates have
+        // y=0 at the bottom-left, so add the screen's origin to the centering
+        // offset.
+        guard let screen = NSScreen.main else {
+            logError("no main screen found")
+            exit(1)
+        }
+        let screenOrigin = screen.frame.origin
+        let screenHeight = screen.frame.height
+        let centeredX = screenOrigin.x + (screen.frame.width - CGFloat(windowWidth)) / 2
+        let centeredY = screenOrigin.y + (screenHeight - CGFloat(windowHeight)) / 2
+
         let win = Win(contentRect: NSRect(
-            x: 100, y: 100,
-            width: Int(CGFloat(dims.width) * scale),
-            height: Int(CGFloat(dims.height) * scale)),
+            x: centeredX, y: centeredY,
+            width: CGFloat(windowWidth),
+            height: CGFloat(windowHeight)),
             styleMask: [.borderless, .resizable],
             backing: .buffered, defer: false)
         win.isMovableByWindowBackground = true
@@ -135,7 +171,7 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         overlay.isHidden = true
 
         let overlayLabel = NSTextField(labelWithString: """
-        Cap v03
+        Cap v04
 
         Hotkeys
           h          toggle this overlay
@@ -145,7 +181,7 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
           Cmd+Q      quit
 
         Usage
-          cap_v03 [--full] [device substring]
+          cap_v04 [--full] [device substring]
           --full     full-res window (default: half)
           [substring]  pick device by name
         """)
@@ -175,17 +211,26 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
                                      overlayWidth, overlayHeight,
                                      overlayTrailing, overlayBottom])
 
+        // Stop the capture session explicitly before quitting so the device is
+        // released promptly instead of relying on process teardown.
+        func quit() {
+            if session.isRunning {
+                session.stopRunning()
+            }
+            NSApp.terminate(nil)
+        }
+
         var onTop = true
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
             let cmd = e.modifierFlags.contains(.command)
             // In fullscreen, Escape must reach the system so it can exit
             // fullscreen — don't consume it.
             if e.keyCode == 53 && !win.styleMask.contains(.fullScreen) {
-                NSApp.terminate(nil)
+                quit()
                 return nil
             }
             if cmd && e.charactersIgnoringModifiers == "q" {
-                NSApp.terminate(nil)
+                quit()
                 return nil
             }
             if e.charactersIgnoringModifiers == "h" {
