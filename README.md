@@ -1,0 +1,62 @@
+# cap
+
+A tiny macOS command-line webcam viewer, built directly on AVFoundation/Cocoa.
+No app bundle, no dependencies beyond the system frameworks — compile one
+Swift file and run it. It opens a floating preview window for any video
+capture device (built-in camera, Continuity Camera, Desk View camera, or a
+USB/external webcam), and can optionally record the live stream to disk.
+
+`capapp` and `capapp 2` in this repo are an earlier, unrelated GUI-app
+branch of the same idea; `cap` is the actively maintained CLI tool and is
+what's described below.
+
+## Build
+
+```
+swiftc -O cap/cap.swift -o cap/cap
+```
+
+## Usage
+
+```
+cap [--full] [--query] [device:format | device name substring]
+```
+
+| Switch | Effect |
+|---|---|
+| (no args) | Opens the first discovered device at its recommended format, half resolution |
+| `device name substring` | Pick a device whose name contains this string |
+| `device:format` | Pick a numbered device + format from `--query`'s output, e.g. `1:2` |
+| `--full` | Show the preview window at the capture device's full resolution (default: half) |
+| `--query` | List every discoverable device and its available formats (numbered), then exit — no window, no permission prompt |
+| `--help`, `-h` | Print usage and exit |
+
+Example: run `cap --query` to see devices and formats, then `cap 1:2` to open
+device 1 at its second-listed format.
+
+## Hotkeys (while the preview window is focused)
+
+| Key | Effect |
+|---|---|
+| `h` | Toggle an on-screen hotkey/usage overlay |
+| `s` | Toggle recording the live stream to disk as `capture-<timestamp>.mp4` in the current directory |
+| `f` | Toggle fullscreen |
+| `t` | Toggle always-on-top |
+| `Escape` | Quit (outside fullscreen, where it's reserved for exiting fullscreen) |
+| `Cmd+Q` | Quit |
+
+## Version history
+
+Each iteration is preserved as its own commit (`cap v0` … `cap v07`) rather
+than squashed, so `git log -- cap/` shows how the tool grew:
+
+- **v0** — initial preview window for external devices
+- **v02** — `--full`/`--help` flags, device-name substring filter, stderr error logging
+- **v03** — in-window hotkey/usage overlay (`h`)
+- **v04** — support for built-in/Continuity/Desk View cameras, format-change verification, warning logging
+- **v05** — recommended-format lookup
+- **v06** — `--query`: numbered device/format listing, consistently sorted by resolution then fps
+- **v07** — `device:format` numbered selection, timestamped MP4 recording (`s`)
+
+The compiled binary and source for the current version are attached to the
+[latest GitHub release](../../releases/latest).
