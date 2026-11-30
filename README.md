@@ -5,6 +5,7 @@ No app bundle, no dependencies beyond the system frameworks — compile one
 Swift file and run it. It opens a floating preview window for any video
 capture device (built-in camera, Continuity Camera, Desk View camera, or a
 USB/external webcam), and can optionally record the live stream to disk.
+(Vibecoded, for what it's worth.)
 
 `capapp` in this repo is the non-CLI counterpart: the same idea as a regular
 menu-driven macOS app bundle (`Cap.app`) instead of a command-line tool, kept
@@ -97,3 +98,13 @@ container rather than an arbitrary working directory.
 `Cap.dmg` is attached to the [latest GitHub release](../../releases/latest)
 alongside the `cap` CLI tool — download it, open it, and drag `Cap.app` onto
 the `Applications` shortcut inside.
+
+### Gatekeeper
+
+`Cap.app` is only ad-hoc signed, not notarized (notarization requires a paid
+Apple Developer Program membership), so macOS will flag it as being from an
+unidentified developer after downloading. To open it anyway:
+
+- System Settings → Privacy & Security → scroll down and click **Open Anyway**
+  next to the Cap warning, or
+- in Terminal: `xattr -d com.apple.quarantine /Applications/Cap.app`
