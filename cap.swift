@@ -1,4 +1,4 @@
-// swiftc -O cap_v04.swift -o cap_v04
+// swiftc -O cap_v05.swift -o cap_v05
 import Cocoa
 import AVFoundation
 import Foundation
@@ -9,6 +9,40 @@ func logError(_ message: String) {
 
 func logWarning(_ message: String) {
     FileHandle.standardError.write(("warning: " + message + "\n").data(using: .utf8)!)
+}
+
+// The format the app would auto-pick for a device: highest resolution, then
+// highest max fps. Mirrors the selection logic used in the main run loop.
+func recommendedFormat(for dev: AVCaptureDevice) -> AVCaptureDevice.Format? {
+    dev.formats.max(by: {
+        let a = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+        let b = CMVideoFormatDescriptionGetDimensions($1.formatDescription)
+        return (Int(a.width) * Int(a.height),
+                $0.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)
+            < (Int(b.width) * Int(b.height),
+               $1.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)
+    })
+}
+
+// Print everything that can be selected: every device, every format (resolution
+// + max fps), and the format the app would auto-pick for each.
+func printQuery(_ devs: [AVCaptureDevice]) {
+    print("\(devs.count) device(s) discovered")
+    for (i, dev) in devs.enumerated() {
+        let rec = recommendedFormat(for: dev)
+        print("\n[\(i + 1)] \(dev.localizedName)  (\(dev.deviceType.rawValue))")
+        let sorted = dev.formats.sorted {
+            let a = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+            let b = CMVideoFormatDescriptionGetDimensions($1.formatDescription)
+            return Int(a.width) * Int(a.height) > Int(b.width) * Int(b.height)
+        }
+        for fmt in sorted {
+            let dims = CMVideoFormatDescriptionGetDimensions(fmt.formatDescription)
+            let maxFPS = fmt.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
+            let marker = (fmt === rec) ? "   <- recommended" : ""
+            print("    \(Int(dims.width))x\(Int(dims.height)) @ \(String(format: "%.1f", maxFPS)) fps\(marker)")
+        }
+    }
 }
 
 final class Win: NSWindow {
@@ -23,10 +57,12 @@ let args = CommandLine.arguments.dropFirst()
 let fullRes = args.contains("--full")
 if args.contains("--help") || args.contains("-h") {
     print("""
-    Usage: cap_v04 [--full] [device name substring]
+    Usage: cap_v05 [--full] [--query] [device name substring]
 
       --full                     Show the preview window at the capture device's
                                  full resolution (default: half of it)
+      --query                    List all discoverable devices and their
+                                 available formats, then exit
       device name substring      Only pick a device whose name contains this
 
     Keys:
@@ -48,6 +84,14 @@ let pick = args.first(where: { !$0.hasPrefix("-") })
 let devs = AVCaptureDevice.DiscoverySession(
     deviceTypes: [.builtInWideAngleCamera, .continuityCamera, .deskViewCamera, .external],
     mediaType: .video, position: .unspecified).devices
+
+// --query: print everything that can be selected, then exit. No access
+// request, no window, no session.
+if args.contains("--query") {
+    printQuery(devs)
+    exit(0)
+}
+
 let dev: AVCaptureDevice?
 if let pick {
     dev = devs.first(where: { $0.localizedName.contains(pick) })
@@ -70,14 +114,7 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         }
 
         // Pick the highest-resolution format, then the highest fps.
-        if let fmt = dev.formats.max(by: {
-            let a = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
-            let b = CMVideoFormatDescriptionGetDimensions($1.formatDescription)
-            return (Int(a.width) * Int(a.height),
-                    $0.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)
-                < (Int(b.width) * Int(b.height),
-                   $1.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)
-        }) {
+        if let fmt = recommendedFormat(for: dev) {
             // Only configure while we hold the lock; if the lock fails,
             // leave the device's active format untouched.
             if (try? dev.lockForConfiguration()) != nil {
@@ -171,7 +208,7 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         overlay.isHidden = true
 
         let overlayLabel = NSTextField(labelWithString: """
-        Cap v04
+        Cap v05
 
         Hotkeys
           h          toggle this overlay
@@ -181,8 +218,9 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
           Cmd+Q      quit
 
         Usage
-          cap_v04 [--full] [device substring]
+          cap_v05 [--full] [--query] [device substring]
           --full     full-res window (default: half)
+          --query    list devices + formats, then exit
           [substring]  pick device by name
         """)
         overlayLabel.isBordered = false
