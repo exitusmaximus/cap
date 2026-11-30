@@ -15,8 +15,12 @@ immediately below; `capapp` is documented in its own section further down.
 ## Build
 
 ```
-swiftc -O cap/cap.swift -o cap/cap
+cd cap && sh build.sh
 ```
+
+Builds a universal (arm64 + x86_64) `cap` binary in place. For a quick
+single-arch build during development, `swiftc -O cap/cap.swift -o cap/cap`
+still works.
 
 ## Usage
 
@@ -49,7 +53,7 @@ device 1 at its second-listed format.
 
 ## Version history
 
-Each iteration is preserved as its own commit (`cap v0` … `cap v08`) rather
+Each iteration is preserved as its own commit (`cap v0` … `cap v09`) rather
 than squashed, so `git log -- cap/` shows how the tool grew. The
 [GitHub releases](../../releases) start at v08, the first public release.
 
@@ -64,6 +68,7 @@ than squashed, so `git log -- cap/` shows how the tool grew. The
 - **v06** — `--query`: numbered device/format listing, consistently sorted by resolution then fps
 - **v07** — `device:format` numbered selection, timestamped MP4 recording (`s`)
 - **v08** — first public release; no functional changes to `cap` itself (fixes the `Cap.app` bundle identifier, confirms no personal/machine-specific data anywhere in source or binaries)
+- **v09** — `cap` is now built as a universal (arm64 + x86_64) binary via the new `cap/build.sh`, matching `capapp`; the previously released `cap` binary was arm64-only and wouldn't run on Intel Macs. No functional changes to `cap.swift` itself.
 
 The compiled binary and source for the current version are attached to the
 [latest GitHub release](../../releases/latest).
