@@ -47,10 +47,12 @@ device 1 at its second-listed format.
 | `Escape` | Quit (outside fullscreen, where it's reserved for exiting fullscreen) |
 | `Cmd+Q` | Quit |
 
-## Version history
+<details>
+<summary>Version history</summary>
 
-Each iteration is preserved as its own commit (`cap v0` … `cap v07`) rather
-than squashed, so `git log -- cap/` shows how the tool grew:
+Each iteration is preserved as its own commit (`cap v0` … `cap v08`) rather
+than squashed, so `git log -- cap/` shows how the tool grew.
+[GitHub releases](../../releases) exist for v07 and v08.
 
 - **v0** — initial preview window for external devices
 - **v02** — `--full`/`--help` flags, device-name substring filter, stderr error logging
@@ -59,9 +61,12 @@ than squashed, so `git log -- cap/` shows how the tool grew:
 - **v05** — recommended-format lookup
 - **v06** — `--query`: numbered device/format listing, consistently sorted by resolution then fps
 - **v07** — `device:format` numbered selection, timestamped MP4 recording (`s`)
+- **v08** — first public release; no functional changes to `cap` itself (fixes the `Cap.app` bundle identifier, confirms no personal/machine-specific data anywhere in source or binaries)
 
 The compiled binary and source for the current version are attached to the
 [latest GitHub release](../../releases/latest).
+
+</details>
 
 ## capapp (GUI)
 
