@@ -1,4 +1,4 @@
-// swiftc -O cap_v02.swift -o cap_v02
+// swiftc -O cap_v03.swift -o cap_v03
 import Cocoa
 import AVFoundation
 import Foundation
@@ -19,14 +19,15 @@ let args = CommandLine.arguments.dropFirst()
 let fullRes = args.contains("--full")
 if args.contains("--help") || args.contains("-h") {
     print("""
-    Usage: cap_v02 [--full] [device name substring]
+    Usage: cap_v03 [--full] [device name substring]
 
       --full                     Show the preview window at the capture device's
                                  full resolution (default: half of it)
       device name substring      Only pick a device whose name contains this
 
     Keys:
-      Escape / Cmd+Q    Quit
+      h                Toggle the hotkey/usage overlay
+      Escape / Cmd+Q   Quit
       f                Toggle fullscreen
       t                Toggle always-on-top
     """)
@@ -124,6 +125,56 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
         contentView.addSubview(view)
         win.makeKeyAndOrderFront(nil)
 
+        // Hotkey / usage overlay (toggled with "h")
+        let overlay = NSView()
+        overlay.wantsLayer = true
+        overlay.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.78).cgColor
+        overlay.layer?.cornerRadius = 10
+        overlay.layer?.masksToBounds = true
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        overlay.isHidden = true
+
+        let overlayLabel = NSTextField(labelWithString: """
+        Cap v03
+
+        Hotkeys
+          h          toggle this overlay
+          f          fullscreen
+          t          always-on-top
+          Escape     quit (normal mode)
+          Cmd+Q      quit
+
+        Usage
+          cap_v03 [--full] [device substring]
+          --full     full-res window (default: half)
+          [substring]  pick device by name
+        """)
+        overlayLabel.isBordered = false
+        overlayLabel.isEditable = false
+        overlayLabel.isSelectable = false
+        overlayLabel.lineBreakMode = .byWordWrapping
+        overlayLabel.usesSingleLineMode = false
+        overlayLabel.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        overlayLabel.textColor = .white
+        overlayLabel.alignment = .left
+        overlayLabel.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(overlayLabel)
+
+        // Add the overlay to the view hierarchy BEFORE activating constraints,
+        // otherwise the anchors have no common ancestor.
+        contentView.addSubview(overlay)
+
+        let labelLeading = overlayLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 14)
+        let labelTop = overlayLabel.topAnchor.constraint(equalTo: overlay.topAnchor, constant: 12)
+        let labelWidth = overlayLabel.widthAnchor.constraint(equalTo: overlay.widthAnchor, constant: -28)
+        let overlayWidth = overlay.widthAnchor.constraint(equalToConstant: 360)
+        let overlayHeight = overlay.heightAnchor.constraint(equalToConstant: 230)
+        let overlayTrailing = overlay.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16)
+        let overlayBottom = overlay.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: 16)
+        NSLayoutConstraint.activate([labelLeading, labelTop, labelWidth,
+                                     overlayWidth, overlayHeight,
+                                     overlayTrailing, overlayBottom])
+
         var onTop = true
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
             let cmd = e.modifierFlags.contains(.command)
@@ -135,6 +186,10 @@ AVCaptureDevice.requestAccess(for: .video) { ok in
             }
             if cmd && e.charactersIgnoringModifiers == "q" {
                 NSApp.terminate(nil)
+                return nil
+            }
+            if e.charactersIgnoringModifiers == "h" {
+                overlay.isHidden.toggle()
                 return nil
             }
             if e.charactersIgnoringModifiers == "f" {
